@@ -182,6 +182,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-hdmi.dtb imx8qm-mek-dsp.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-ca53.dtb imx8qm-mek-ca72.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-jdi-wuxga-lvds1-panel.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-dsi-rm67191.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-root.dtb imx8qm-mek-inmate.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-ai_ml.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-colibri-eval-v3.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek.dtb imx8qxp-mek-dsp.dtb imx8qxp-mek-ov5640.dtb
