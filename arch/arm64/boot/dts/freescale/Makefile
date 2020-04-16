@@ -228,6 +228,10 @@ dtb-$(CONFIG_ARCH_MXC) += imx8dxl-evk-pcie-ep.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dxl-evk-lpspi-slave.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dx-mek.dtb imx8dx-mek-rpmsg.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dxl-ddr3-evk.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8dx-mek-jdi-wuxga-lvds0-panel.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8dx-mek-jdi-wuxga-lvds1-panel.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8dx-mek-jdi-wuxga-lvds0-panel-rpmsg.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8dx-mek-jdi-wuxga-lvds1-panel-rpmsg.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk.dtb
 
 imx8mm-venice-gw72xx-0x-imx219-dtbs	:= imx8mm-venice-gw73xx-0x.dtb imx8mm-venice-gw73xx-0x-imx219.dtbo
