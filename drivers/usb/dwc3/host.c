@@ -129,6 +129,7 @@ int dwc3_host_init(struct dwc3 *dwc)
 {
 	struct property_entry	props[5];
 	struct platform_device	*xhci;
+	struct dwc3_platform_data *dwc3_pdata;
 	int			ret, irq;
 	int			prop_idx = 0;
 
@@ -190,8 +191,18 @@ int dwc3_host_init(struct dwc3 *dwc)
 		}
 	}
 
-	ret = platform_device_add_data(xhci, &dwc3_xhci_plat_quirk,
-				       sizeof(struct xhci_plat_priv));
+	dwc3_pdata = (struct dwc3_platform_data *)dev_get_platdata(dwc->dev);
+	if (dwc3_pdata && dwc3_pdata->xhci_priv) {
+		struct xhci_plat_priv priv = *dwc3_pdata->xhci_priv;
+
+		/* Keep the core's SUSPHY handling unless the glue overrides it */
+		if (!priv.plat_start)
+			priv.plat_start = dwc3_xhci_plat_start;
+		ret = platform_device_add_data(xhci, &priv, sizeof(priv));
+	} else {
+		ret = platform_device_add_data(xhci, &dwc3_xhci_plat_quirk,
+					       sizeof(struct xhci_plat_priv));
+	}
 	if (ret)
 		goto err;
 
