@@ -215,6 +215,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-jdi-wuxga-lvds1-panel-rpmsg.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-it6263-lvds0-dual-channel-rpmsg.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-it6263-lvds1-dual-channel-rpmsg.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-dpu-lcdif-rpmsg.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-ov5640-rpmsg.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk.dtb
 
 imx8mm-venice-gw72xx-0x-imx219-dtbs	:= imx8mm-venice-gw73xx-0x.dtb imx8mm-venice-gw73xx-0x-imx219.dtbo
