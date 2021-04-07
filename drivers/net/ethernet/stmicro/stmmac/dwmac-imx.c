@@ -291,6 +291,8 @@ static int imx_dwmac_probe(struct platform_device *pdev)
 	plat_dat->clks_config = imx_dwmac_clks_config;
 	plat_dat->fix_mac_speed = imx_dwmac_fix_speed;
 	plat_dat->bsp_priv = dwmac;
+	/* i.MX EQOS: keep the PHY RXC clock running during LPI (LF-3689) */
+	plat_dat->rx_clk_runs_in_lpi = 1;
 	dwmac->plat_dat = plat_dat;
 
 	ret = imx_dwmac_clks_config(dwmac, true);
