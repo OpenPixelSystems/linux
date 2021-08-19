@@ -191,7 +191,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-hdmi-rx.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-root.dtb imx8qm-mek-inmate.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-ai_ml.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-colibri-eval-v3.dtb
-dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek.dtb imx8qxp-mek-dsp.dtb imx8qxp-mek-ov5640.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek.dtb imx8qxp-mek-ov5640.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8ulp-evk.dtb imx8ulp-evk-lpspi-slave.dtb \
 			  imx8ulp-evk-i3c.dtb imx8ulp-evk-rk055hdmipi4m.dtb imx8ulp-evk-rk055hdmipi4mv2.dtb \
 			  imx8ulp-evk-epdc.dtb imx8ulp-evk-sof-btsco.dtb \
@@ -227,7 +227,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx8dxl-evk-enet0.dtb imx8dxl-evk-enet0-tja1100.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-pcie-ep.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dxl-evk-pcie-ep.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dxl-evk-lpspi-slave.dtb
-dtb-$(CONFIG_ARCH_MXC) += imx8dx-mek.dtb imx8dx-mek-rpmsg.dtb imx8dx-mek-dsp.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8dx-mek.dtb imx8dx-mek-rpmsg.dtb 
 dtb-$(CONFIG_ARCH_MXC) += imx8dxl-ddr3-evk.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dx-mek-jdi-wuxga-lvds0-panel.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dx-mek-jdi-wuxga-lvds1-panel.dtb
