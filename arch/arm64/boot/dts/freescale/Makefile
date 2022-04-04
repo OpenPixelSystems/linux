@@ -256,6 +256,8 @@ dtb-$(CONFIG_ARCH_MXC) += imx8qxp-lpddr4-val-spdif.dtb imx8qxp-lpddr4-val-gpmi-n
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-17x17-val.dtb imx8dx-lpddr4-val.dtb imx8dx-17x17-val.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dxl-ddr3l-evk.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dxl-ddr3l-evk-rpmsg.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-dsi-rm67199.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-dsi-rm67199-rpmsg.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk.dtb
 
 imx8mm-venice-gw72xx-0x-imx219-dtbs	:= imx8mm-venice-gw73xx-0x.dtb imx8mm-venice-gw73xx-0x-imx219.dtbo
