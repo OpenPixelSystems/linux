@@ -194,6 +194,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx8qm-lpddr4-val-ca72.dtb imx8qm-ddr4-val.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qm-lpddr4-val-lpspi.dtb imx8qm-lpddr4-val-lpspi-slave.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-root.dtb imx8qm-mek-inmate.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-dom0.dtb imx8qm-mek-domu.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8qm-mek-hdmi-rx-ov5640.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-ai_ml.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-colibri-eval-v3.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek.dtb imx8qxp-mek-ov5640.dtb
