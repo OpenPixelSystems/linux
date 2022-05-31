@@ -1381,6 +1381,7 @@ static __maybe_unused int fsl_xcvr_runtime_resume(struct device *dev)
 {
 	struct fsl_xcvr *xcvr = dev_get_drvdata(dev);
 	int ret;
+	u64 rate, div;
 
 	ret = reset_control_assert(xcvr->reset);
 	if (ret < 0) {
@@ -1392,6 +1393,17 @@ static __maybe_unused int fsl_xcvr_runtime_resume(struct device *dev)
 	if (ret) {
 		dev_err(dev, "failed to start IPG clock.\n");
 		return ret;
+	}
+
+	/* set clk div for xcvr ip internal use */
+	if (xcvr->soc_data->spdif_only) {
+		rate = clk_get_rate(xcvr->ipg_clk);
+		div = rate / 1000000 - 1;
+		ret = regmap_write(xcvr->regmap, FSL_XCVR_CLK_CTRL, div);
+		if (ret < 0) {
+			dev_err(dev, "Error while setting CLK_CTRL: %d\n", ret);
+			return ret;
+		}
 	}
 
 	ret = clk_prepare_enable(xcvr->pll_ipg_clk);
