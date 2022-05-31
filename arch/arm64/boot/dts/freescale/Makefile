@@ -266,7 +266,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk-inmate.dtb imx93-11x11-evk-root.dtb im
 dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk-lpspi.dtb imx93-11x11-evk-lpspi-slave.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk-i3c.dtb imx93-11x11-evk-lpuart.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk-mqs.dtb imx93-11x11-evk-aud-hat.dtb
-dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk-rm67199.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk-rm67199.dtb imx93-11x11-evk-boe-wxga-lvds-panel.dtb
 
 imx8mm-venice-gw72xx-0x-imx219-dtbs	:= imx8mm-venice-gw73xx-0x.dtb imx8mm-venice-gw73xx-0x-imx219.dtbo
 imx8mm-venice-gw72xx-0x-rs232-rts-dtbs	:= imx8mm-venice-gw72xx-0x.dtb imx8mm-venice-gw72xx-0x-rs232-rts.dtbo
