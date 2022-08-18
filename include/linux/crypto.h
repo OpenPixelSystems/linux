@@ -19,6 +19,7 @@
 #include <linux/refcount.h>
 #include <linux/slab.h>
 #include <linux/completion.h>
+#include <linux/hw_bound_key.h>
 
 /*
  * Autoloaded crypto modules should only use a prefixed name to avoid allowing
@@ -645,6 +646,10 @@ struct crypto_tfm {
 	refcount_t refcnt;
 
 	u32 crt_flags;
+
+	unsigned int is_hbk;
+
+	struct hw_bound_key_info hbk_info;
 
 	int node;
 	
