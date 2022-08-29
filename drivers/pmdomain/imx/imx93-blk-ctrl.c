@@ -219,6 +219,11 @@ static void imx93_release_subdomain(void *data)
 	pm_genpd_remove_subdomain(link->parent, link->subdomain);
 }
 
+static void imx93_release_regmap(void *data)
+{
+	regmap_exit(data);
+}
+
 static struct lock_class_key blk_ctrl_genpd_lock_class;
 
 static int imx93_blk_ctrl_probe(struct platform_device *pdev)
@@ -248,10 +253,15 @@ static int imx93_blk_ctrl_probe(struct platform_device *pdev)
 	if (IS_ERR(base))
 		return PTR_ERR(base);
 
-	bc->regmap = devm_regmap_init_mmio(dev, base, &regmap_config);
+	bc->regmap = regmap_init_mmio(NULL, base, &regmap_config);
 	if (IS_ERR(bc->regmap))
 		return dev_err_probe(dev, PTR_ERR(bc->regmap),
 				     "failed to init regmap\n");
+
+	ret = devm_add_action_or_reset(dev, imx93_release_regmap, bc->regmap);
+	if (ret)
+		return dev_err_probe(dev, ret,
+				     "failed to add regmap release callback\n");
 
 	bc->domains = devm_kcalloc(dev, bc_data->num_domains,
 				   sizeof(struct imx93_blk_ctrl_domain),
@@ -271,10 +281,8 @@ static int imx93_blk_ctrl_probe(struct platform_device *pdev)
 	bc->num_clks = bc_data->num_clks;
 
 	ret = devm_clk_bulk_get(dev, bc->num_clks, bc->clks);
-	if (ret) {
-		dev_err_probe(dev, ret, "failed to get bus clock\n");
-		return ret;
-	}
+	if (ret)
+		return dev_err_probe(dev, ret, "failed to get bus clock\n");
 
 	for (i = 0; i < bc_data->num_domains; i++) {
 		const struct imx93_blk_ctrl_domain_data *data = &bc_data->domains[i];
