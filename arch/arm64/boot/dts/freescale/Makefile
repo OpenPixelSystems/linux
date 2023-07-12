@@ -292,7 +292,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx8ulp-evk.dtb imx8ulp-evk-lpspi-slave.dtb \
 			  imx8ulp-9x9-evk-lpspi.dtb imx8ulp-9x9-evk-lpspi-slave.dtb \
 			  imx8ulp-9x9-evk-i3c.dtb imx8ulp-9x9-evk-sof-btsco.dtb \
 			  imx8ulp-evk-lpa.dtb imx8ulp-9x9-evk-lpa.dtb
-dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-enet2.dtb imx8qxp-mek-enet2-tja1100.dtb 
+dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-enet2.dtb imx8qxp-mek-enet2-tja1100.dtb  imx8qxp-mek-enet2-sja1105.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-rpmsg.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dxl-phantom-mek.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-a0.dtb
