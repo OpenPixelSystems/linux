@@ -292,7 +292,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx8ulp-evk.dtb imx8ulp-evk-lpspi-slave.dtb \
 			  imx8ulp-9x9-evk-lpspi.dtb imx8ulp-9x9-evk-lpspi-slave.dtb \
 			  imx8ulp-9x9-evk-i3c.dtb imx8ulp-9x9-evk-sof-btsco.dtb \
 			  imx8ulp-evk-lpa.dtb imx8ulp-9x9-evk-lpa.dtb
-dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-enet2.dtb imx8qxp-mek-enet2-tja1100.dtb  imx8qxp-mek-enet2-sja1105.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-enet2.dtb imx8qxp-mek-enet2-tja1100.dtb imx8qxp-mek-enet2-sja1105.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-rpmsg.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8dxl-phantom-mek.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8qxp-mek-a0.dtb
@@ -368,7 +368,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk-ld.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx93-14x14-evk-mqs.dtb imx93-14x14-evk-aud-hat.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx93-9x9-qsb-ld.dtb imx93-9x9-qsb-aud-hat.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx93-11x11-evk-rpmsg.dtb imx93-11x11-evk-rpmsg-lpv.dtb
-dtb-$(CONFIG_ARCH_MXC) += imx93-14x14-evk-lvds-it6263.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx93-14x14-evk-lvds-it6263.dtb imx93-14x14-evk-sja1105.dtb
 
 dtb-$(CONFIG_ARCH_MXC) += imx91p-9x9-qsb.dtb imx91p-9x9-qsb-aud-hat.dtb \
 			  imx91p-9x9-qsb-mt9m114.dtb \
