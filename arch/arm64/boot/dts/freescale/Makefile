@@ -373,6 +373,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx93-14x14-evk-lvds-it6263.dtb imx93-14x14-evk-sja110
 dtb-$(CONFIG_ARCH_MXC) += imx91p-9x9-qsb.dtb imx91p-9x9-qsb-aud-hat.dtb \
 			  imx91p-9x9-qsb-mt9m114.dtb \
 			  imx91p-9x9-qsb-flexspi-m2.dtb \
+			  imx91p-9x9-qsb-spi-nand-m2.dtb \
 			  imx91p-9x9-qsb-i3c.dtb \
 			  imx91p-9x9-qsb-lpspi.dtb \
 			  imx91p-9x9-qsb-lpspi-slave.dtb \
