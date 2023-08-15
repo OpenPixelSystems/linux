@@ -4,6 +4,7 @@
 # to ensure this currently.
 # Similarly, buddy must come first since it is used by other drivers.
 obj-$(CONFIG_GPU_BUDDY)	+= buddy.o
+obj-y			+= arm/
 obj-y			+= host1x/ drm/ vga/ tests/
 obj-y			+= imx/
 obj-$(CONFIG_TRACE_GPU_MEM)		+= trace/
