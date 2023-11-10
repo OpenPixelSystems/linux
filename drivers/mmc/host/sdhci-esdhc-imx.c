@@ -242,6 +242,7 @@ enum cd_types {
 struct esdhc_platform_data {
 	enum wp_types wp_type;
 	enum cd_types cd_type;
+	bool cd_gpio_wakeup;
 	int max_bus_width;
 	unsigned int delay_line;
 	unsigned int tuning_step;       /* The delay cell steps in tuning procedure */
@@ -1829,6 +1830,10 @@ sdhci_esdhc_imx_probe_dt(struct platform_device *pdev,
 	if (of_property_read_bool(np, "fsl,wp-controller"))
 		boarddata->wp_type = ESDHC_WP_CONTROLLER;
 
+	if (of_property_read_bool(np, "fsl,cd-gpio-wakeup-disable"))
+		boarddata->cd_gpio_wakeup = false;
+	else
+		boarddata->cd_gpio_wakeup = true;
 	/*
 	 * If we have this property, then activate WP check.
 	 * Retrieving and requesting the actual WP GPIO will happen
@@ -2127,7 +2132,8 @@ static int sdhci_esdhc_suspend(struct device *dev)
 			dev_warn(dev, "Failed to select sleep pinctrl state\n");
 	}
 
-	if (mmc_gpio_set_cd_wake(host->mmc, true))
+	if (imx_data->boarddata.cd_gpio_wakeup &&
+	    mmc_gpio_set_cd_wake(host->mmc, true))
 		dev_warn(dev, "Failed to enable cd wake\n");
 
 	/*
@@ -2156,7 +2162,8 @@ static int sdhci_esdhc_resume(struct device *dev)
 	if (ret)
 		return ret;
 
-	mmc_gpio_set_cd_wake(host->mmc, false);
+	if (imx_data->boarddata.cd_gpio_wakeup)
+		mmc_gpio_set_cd_wake(host->mmc, false);
 
 	/* re-initialize hw state in case it's lost in low power mode */
 	sdhci_esdhc_imx_hwinit(host);
