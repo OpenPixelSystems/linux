@@ -508,10 +508,15 @@ static int mxc_isi_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
-	ret = mxc_isi_crossbar_init(isi);
+	ret = pm_runtime_resume_and_get(dev);
 	if (ret)
-		return dev_err_probe(dev, ret,
-				     "Failed to initialize crossbar\n");
+		return dev_err_probe(dev, ret, "Failed to enable ISI\n");
+
+	ret = mxc_isi_crossbar_init(isi);
+	if (ret) {
+		dev_err_probe(dev, ret, "Failed to initialize crossbar\n");
+		goto err_pm;
+	}
 
 	for (i = 0; i < isi->pdata->num_channels; ++i) {
 		ret = mxc_isi_pipe_init(isi, i);
@@ -530,13 +535,15 @@ static int mxc_isi_probe(struct platform_device *pdev)
 
 	mxc_isi_debug_init(isi);
 
+	pm_runtime_put(dev);
 	return 0;
 
 err_xbar:
 	while (i--)
 		mxc_isi_pipe_cleanup(&isi->pipes[i]);
 	mxc_isi_crossbar_cleanup(&isi->crossbar);
-
+err_pm:
+	pm_runtime_put(dev);
 	return ret;
 }
 
