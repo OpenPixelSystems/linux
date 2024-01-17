@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0
 // Copyright 2019 NXP
 
+#include <drm/drm_bridge.h>
+#include <drm/drm_connector.h>
+#include <drm/drm_edid.h>
 #include <linux/bitrev.h>
 #include <linux/clk.h>
 #include <linux/devm-helpers.h>
@@ -62,6 +65,8 @@ struct fsl_xcvr {
 	spinlock_t lock; /* Protect hw_reset and trigger */
 	struct snd_pcm_hw_constraint_list spdif_constr_rates;
 	u32 spdif_constr_rates_list[SPDIF_NUM_RATES];
+	struct work_struct work;
+	struct drm_bridge *bridge;
 };
 
 static const struct fsl_xcvr_pll_conf {
@@ -1401,6 +1406,19 @@ static void reset_rx_work(struct work_struct *work)
 	spin_unlock_irqrestore(&xcvr->lock, lock_flags);
 }
 
+static void edid_work(struct work_struct *work)
+{
+	struct fsl_xcvr *xcvr = container_of(work, struct fsl_xcvr, work);
+	struct device *dev = &xcvr->pdev->dev;
+	const struct drm_edid *edid;
+
+	dev_dbg(dev, "trigger edid read\n");
+	if (xcvr->bridge) {
+		edid = drm_bridge_edid_read(xcvr->bridge, NULL);
+		drm_edid_free(edid);
+	}
+}
+
 static irqreturn_t irq0_isr(int irq, void *devid)
 {
 	struct fsl_xcvr *xcvr = (struct fsl_xcvr *)devid;
@@ -1490,6 +1508,7 @@ static irqreturn_t irq0_isr(int irq, void *devid)
 	}
 	if (isr & FSL_XCVR_IRQ_CMDC_STATUS_UPD) {
 		dev_dbg(dev, "CMDC status update\n");
+		schedule_work(&xcvr->work);
 		isr_clr |= FSL_XCVR_IRQ_CMDC_STATUS_UPD;
 	}
 	if (isr & FSL_XCVR_IRQ_PREAMBLE_MISMATCH) {
@@ -1557,6 +1576,7 @@ static int fsl_xcvr_probe(struct platform_device *pdev)
 	struct fsl_xcvr *xcvr;
 	struct resource *rx_res, *tx_res;
 	void __iomem *regs;
+	struct device_node *hdmi_np;
 	int ret;
 
 	xcvr = devm_kzalloc(dev, sizeof(*xcvr), GFP_KERNEL);
@@ -1654,6 +1674,9 @@ static int fsl_xcvr_probe(struct platform_device *pdev)
 	ret = devm_work_autocancel(dev, &xcvr->work_rst, reset_rx_work);
 	if (ret)
 		return ret;
+	ret = devm_work_autocancel(dev, &xcvr->work, edid_work);
+	if (ret)
+		return ret;
 
 	/* get IRQs */
 	xcvr->irq = platform_get_irq(pdev, 0);
@@ -1701,6 +1724,10 @@ static int fsl_xcvr_probe(struct platform_device *pdev)
 			fsl_xcvr_comp.name);
 	}
 
+	hdmi_np = of_parse_phandle(pdev->dev.of_node, "hdmi-phandle", 0);
+	if (hdmi_np)
+		xcvr->bridge = of_drm_find_bridge(hdmi_np);
+
 	return ret;
 }
 
@@ -1711,6 +1738,7 @@ static void fsl_xcvr_remove(struct platform_device *pdev)
 	/* Free the IRQ first so irq0_isr() cannot requeue work_rst. */
 	devm_free_irq(&pdev->dev, xcvr->irq, xcvr);
 	cancel_work_sync(&xcvr->work_rst);
+	cancel_work_sync(&xcvr->work);
 	pm_runtime_disable(&pdev->dev);
 }
 
