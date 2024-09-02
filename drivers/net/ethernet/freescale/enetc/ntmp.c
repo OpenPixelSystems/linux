@@ -31,6 +31,7 @@
 #define NTMP_IST_ID			31
 #define NTMP_ISFT_ID			32
 #define NTMP_ETT_ID			33
+#define NTMP_ESRT_ID			35
 #define NTMP_SGIT_ID			36
 #define NTMP_SGCLT_ID			37
 #define NTMP_ISCT_ID			38
@@ -47,6 +48,7 @@
 #define SGIT_UA_CFGEU			BIT(1)
 #define SGIT_UA_SGISEU			BIT(2)
 #define FDBT_UA_ACTEU			BIT(1)
+#define ESRT_UA_SRSEU			BIT(2)
 
 /* Quary Action: 0: Full query, 1: Only query entry ID */
 #define NTMP_QA_ENTRY_ID		1
@@ -359,6 +361,8 @@ static const char *ntmp_table_name(int tbl_id)
 		return "FDB Table";
 	case NTMP_ETT_ID:
 		return "Egress Treatment Table";
+	case NTMP_ESRT_ID:
+		return "Egress Sequence Recovery Table";
 	default:
 		return "Unknown Table";
 	};
@@ -2169,6 +2173,77 @@ unlock_cbdr:
 	return err;
 }
 EXPORT_SYMBOL_GPL(ntmp_ett_query_entry);
+
+int ntmp_esrt_update_entry(struct ntmp_user *user, u32 entry_id,
+			   struct esrt_cfge_data *cfge)
+{
+	struct netc_swcbd swcbd = {
+		.size = sizeof(struct esrt_req_update),
+	};
+	struct netc_cbdr *cbdr;
+	struct esrt_req_update *req;
+	union netc_cbd cbd;
+	int err;
+
+	err = ntmp_alloc_data_mem(user->dev, &swcbd, (void **)&req);
+	if (err)
+		return err;
+
+	/* Request data */
+	ntmp_fill_crd_eid(&req->rbe, user->tbl.esrt_ver, 0, NTMP_GEN_UA_CFGEU |
+			  NTMP_GEN_UA_STSEU | ESRT_UA_SRSEU, entry_id);
+	req->cfge = *cfge;
+
+	/* Request header */
+	ntmp_fill_request_hdr(&cbd, swcbd.dma, NTMP_LEN(swcbd.size, 0),
+			      NTMP_ESRT_ID, NTMP_CMD_UPDATE, NTMP_AM_ENTRY_ID);
+
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = netc_xmit_ntmp_cmd(cbdr, &cbd, &swcbd);
+	if (err)
+		dev_err(user->dev, "Failed to update ESRT entry 0x%x, err: %pe\n",
+			entry_id, ERR_PTR(err));
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+EXPORT_SYMBOL_GPL(ntmp_esrt_update_entry);
+
+int ntmp_esrt_query_entry(struct ntmp_user *user, u32 entry_id,
+			  struct esrt_entry_data *erst)
+{
+	struct netc_swcbd swcbd = {
+		.size = sizeof(struct esrt_resp_query),
+	};
+	struct netc_cbdr *cbdr;
+	struct esrt_resp_query *resp;
+	struct ntmp_req_by_eid *req;
+	u32 len;
+	int err;
+
+	err = ntmp_alloc_data_mem(user->dev, &swcbd, (void **)&req);
+	if (err)
+		return err;
+
+	ntmp_fill_crd_eid(req, user->tbl.esrt_ver, 0, 0, entry_id);
+	len = NTMP_LEN(sizeof(*req), swcbd.size);
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = ntmp_query_entry_by_id(cbdr, NTMP_ESRT_ID, len,
+				     req, &swcbd, true);
+	if (err)
+		goto unlock_cbdr;
+
+	resp = (struct esrt_resp_query *)req;
+	erst->stse = resp->stse;
+	erst->cfge = resp->cfge;
+	erst->srse = resp->srse;
+
+unlock_cbdr:
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+EXPORT_SYMBOL_GPL(ntmp_esrt_query_entry);
 
 MODULE_DESCRIPTION("NXP NETC Library");
 MODULE_LICENSE("Dual BSD/GPL");
