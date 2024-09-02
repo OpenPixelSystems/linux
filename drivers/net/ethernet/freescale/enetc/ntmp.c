@@ -30,6 +30,7 @@
 #define NTMP_ISIT_ID			30
 #define NTMP_IST_ID			31
 #define NTMP_ISFT_ID			32
+#define NTMP_ETT_ID			33
 #define NTMP_SGIT_ID			36
 #define NTMP_SGCLT_ID			37
 #define NTMP_ISCT_ID			38
@@ -356,6 +357,8 @@ static const char *ntmp_table_name(int tbl_id)
 		return "RFS Table";
 	case NTMP_FDBT_ID:
 		return "FDB Table";
+	case NTMP_ETT_ID:
+		return "Egress Treatment Table";
 	default:
 		return "Unknown Table";
 	};
@@ -2088,6 +2091,84 @@ unlock_cbdr:
 	return err;
 }
 EXPORT_SYMBOL_GPL(ntmp_vft_query_entry_by_vid);
+
+int ntmp_ett_add_or_update_entry(struct ntmp_user *user, u32 entry_id,
+				 bool add, struct ett_cfge_data *cfge)
+{
+	struct netc_swcbd swcbd = {
+		.size = sizeof(struct ett_req_ua),
+	};
+	struct netc_cbdr *cbdr;
+	struct ett_req_ua *req;
+	union netc_cbd cbd;
+	int err;
+
+	err = ntmp_alloc_data_mem(user->dev, &swcbd, (void **)&req);
+	if (err)
+		return err;
+
+	/* Request data */
+	ntmp_fill_crd_eid(&req->rbe, user->tbl.ett_ver, 0,
+			  NTMP_GEN_UA_CFGEU, entry_id);
+	req->cfge = *cfge;
+
+	/* Request header */
+	ntmp_fill_request_hdr(&cbd, swcbd.dma, NTMP_LEN(swcbd.size, 0),
+			      NTMP_ETT_ID, add ? NTMP_CMD_ADD : NTMP_CMD_UPDATE,
+			      NTMP_AM_ENTRY_ID);
+
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = netc_xmit_ntmp_cmd(cbdr, &cbd, &swcbd);
+	if (err)
+		dev_err(user->dev,
+			"Failed to %s ETT entry 0x%x, err :%ps\n",
+			add ? "Add" : "Update", entry_id, ERR_PTR(err));
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+EXPORT_SYMBOL_GPL(ntmp_ett_add_or_update_entry);
+
+int ntmp_ett_delete_entry(struct ntmp_user *user, u32 entry_id)
+{
+	return ntmp_delete_entry_by_id(user, NTMP_ETT_ID, user->tbl.ett_ver,
+				       entry_id, NTMP_EID_REQ_LEN, 0);
+}
+EXPORT_SYMBOL_GPL(ntmp_ett_delete_entry);
+
+int ntmp_ett_query_entry(struct ntmp_user *user, u32 entry_id,
+			 struct ett_cfge_data *cfge)
+{
+	struct netc_swcbd swcbd = {
+		.size = sizeof(struct ett_resp_query),
+	};
+	struct netc_cbdr *cbdr;
+	struct ntmp_req_by_eid *req;
+	struct ett_resp_query *resp;
+	u32 len;
+	int err;
+
+	err = ntmp_alloc_data_mem(user->dev, &swcbd, (void **)&req);
+	if (err)
+		return err;
+
+	ntmp_fill_crd_eid(req, user->tbl.ett_ver, 0, 0, entry_id);
+	len = NTMP_LEN(sizeof(*req), swcbd.size);
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = ntmp_query_entry_by_id(cbdr, NTMP_ETT_ID, len,
+				     req, &swcbd, true);
+	if (err)
+		goto unlock_cbdr;
+
+	resp = (struct ett_resp_query *)req;
+	*cfge = resp->cfge;
+
+unlock_cbdr:
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+EXPORT_SYMBOL_GPL(ntmp_ett_query_entry);
 
 MODULE_DESCRIPTION("NXP NETC Library");
 MODULE_LICENSE("Dual BSD/GPL");
