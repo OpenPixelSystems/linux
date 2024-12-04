@@ -731,27 +731,33 @@ MODULE_DEVICE_TABLE(of, sdma_dt_ids);
 #define SDMA_H_CONFIG_ACR	BIT(4)  /* indicates if AHB freq /core freq = 2 or 1 */
 #define SDMA_H_CONFIG_CSM	(3)       /* indicates which context switch mode is selected*/
 
-static void sdma_pm_clk_enable(struct sdma_engine *sdma, bool direct, bool enable)
+static int sdma_clk_enable(struct sdma_engine *sdma)
 {
-	if (enable) {
-		if (sdma->drvdata->pm_runtime)
-			pm_runtime_get_sync(sdma->dev);
-		else {
-			clk_enable(sdma->clk_ipg);
-			clk_enable(sdma->clk_ahb);
-		}
-	} else {
-		if (sdma->drvdata->pm_runtime) {
-			if (direct) {
-				pm_runtime_put_sync_suspend(sdma->dev);
-			} else {
-				pm_runtime_mark_last_busy(sdma->dev);
-				pm_runtime_put_autosuspend(sdma->dev);
-			}
-		} else {
-			clk_disable(sdma->clk_ipg);
-			clk_disable(sdma->clk_ahb);
-		}
+	int ret = 0;
+
+	if (!sdma->drvdata->pm_runtime) {
+		ret = clk_enable(sdma->clk_ipg);
+		if (ret)
+			return ret;
+		ret = clk_enable(sdma->clk_ahb);
+		if (ret)
+			goto disable_clk_ipg;
+	}
+
+	return ret;
+
+disable_clk_ipg:
+	clk_disable(sdma->clk_ipg);
+	dev_err(sdma->dev, "initialisation failed with %d\n", ret);
+
+	return ret;
+}
+
+static void sdma_clk_disable(struct sdma_engine *sdma)
+{
+	if (!sdma->drvdata->pm_runtime) {
+		clk_disable(sdma->clk_ipg);
+		clk_disable(sdma->clk_ahb);
 	}
 }
 
@@ -1111,7 +1117,9 @@ static irqreturn_t sdma_int_handler(int irq, void *dev_id)
 	struct sdma_engine *sdma = dev_id;
 	unsigned long stat;
 
-	sdma_pm_clk_enable(sdma, false, true);
+	if (sdma_clk_enable(sdma))
+		return IRQ_NONE;
+
 	stat = readl_relaxed(sdma->regs + SDMA_H_INTR);
 	writel_relaxed(stat, sdma->regs + SDMA_H_INTR);
 	/* channel 0 is special and not handled here, see run_channel0() */
@@ -1140,8 +1148,7 @@ static irqreturn_t sdma_int_handler(int irq, void *dev_id)
 		spin_unlock(&sdmac->vc.lock);
 		__clear_bit(channel, &stat);
 	}
-
-	sdma_pm_clk_enable(sdma, false, false);
+	sdma_clk_disable(sdma);
 
 	return IRQ_HANDLED;
 }
@@ -1402,8 +1409,12 @@ static int sdma_terminate_all(struct dma_chan *chan)
 {
 	struct sdma_channel *sdmac = to_sdma_chan(chan);
 	unsigned long flags;
+	int ret = 0;
 
-	sdma_pm_clk_enable(sdmac->sdma, false, true);
+	ret = sdma_clk_enable(sdmac->sdma);
+	if (ret)
+		return ret;
+
 	spin_lock_irqsave(&sdmac->vc.lock, flags);
 
 	sdma_disable_channel(chan);
@@ -1423,7 +1434,7 @@ static int sdma_terminate_all(struct dma_chan *chan)
 
 	spin_unlock_irqrestore(&sdmac->vc.lock, flags);
 
-	sdma_pm_clk_enable(sdmac->sdma, false, false);
+	sdma_clk_disable(sdmac->sdma);
 
 	return 0;
 }
@@ -1819,7 +1830,9 @@ static void sdma_free_chan_resources(struct dma_chan *chan)
 	if (unlikely(!sdmac->sdma->fw_data))
 		return;
 
-	sdma_pm_clk_enable(sdmac->sdma, false, true);
+	if (sdma_clk_enable(sdmac->sdma))
+		return;
+
 	sdma_terminate_all(chan);
 
 	sdma_channel_synchronize(chan);
@@ -1834,7 +1847,7 @@ static void sdma_free_chan_resources(struct dma_chan *chan)
 	sdma_set_channel_priority(sdmac, 0);
 	kfree(sdmac->audio_config);
 	sdmac->audio_config = NULL;
-	sdma_pm_clk_enable(sdmac->sdma, false, false);
+	sdma_clk_disable(sdmac->sdma);
 }
 
 static struct sdma_desc *sdma_transfer_init(struct sdma_channel *sdmac,
@@ -1897,11 +1910,16 @@ static struct dma_async_tx_descriptor *sdma_prep_memcpy(
 	dev_dbg(sdma->dev, "memcpy: %pad->%pad, len=%zu, channel=%d.\n",
 		&dma_src, &dma_dst, len, channel);
 
-	sdma_pm_clk_enable(sdmac->sdma, false, true);
+	if (sdma->drvdata->pm_runtime)
+		pm_runtime_forbid(sdmac->sdma->dev);
+
+	if (sdma_clk_enable(sdma))
+		return NULL;
+
 	desc = sdma_transfer_init(sdmac, DMA_MEM_TO_MEM,
 					len / SDMA_BD_MAX_CNT + 1);
 	if (!desc) {
-		sdma_pm_clk_enable(sdmac->sdma, true, false);
+		sdma_clk_disable(sdma);
 		return NULL;
 	}
 
@@ -1935,8 +1953,7 @@ static struct dma_async_tx_descriptor *sdma_prep_memcpy(
 		bd->mode.status = param;
 	} while (len);
 
-	sdma_pm_clk_enable(sdmac->sdma, false, false);
-
+	sdma_clk_disable(sdma);
 	return vchan_tx_prep(&sdmac->vc, &desc->vd, flags);
 }
 
@@ -1953,7 +1970,9 @@ static struct dma_async_tx_descriptor *sdma_prep_slave_sg(
 	struct sdma_desc *desc;
 	int ret;
 
-	sdma_pm_clk_enable(sdmac->sdma, false, true);
+	if (sdma_clk_enable(sdma))
+		return NULL;
+
 	ret = sdma_config_write(chan, &sdmac->slave_config, direction);
 	if (ret)
 		goto err_out;
@@ -2022,16 +2041,14 @@ static struct dma_async_tx_descriptor *sdma_prep_slave_sg(
 		bd->mode.status = param;
 	}
 
-	sdma_pm_clk_enable(sdmac->sdma, false, false);
-
+	sdma_clk_disable(sdma);
 	return vchan_tx_prep(&sdmac->vc, &desc->vd, flags);
 err_bd_out:
 	sdma_free_bd(desc);
 	kfree(desc);
 err_out:
 	sdmac->status = DMA_ERROR;
-	sdma_pm_clk_enable(sdmac->sdma, true, false);
-
+	sdma_clk_disable(sdma);
 	return NULL;
 }
 
@@ -2050,7 +2067,9 @@ static struct dma_async_tx_descriptor *sdma_prep_dma_cyclic(
 
 	dev_dbg(sdma->dev, "%s channel: %d\n", __func__, channel);
 
-	sdma_pm_clk_enable(sdmac->sdma, false, true);
+
+	if (sdma_clk_enable(sdma))
+		return NULL;
 
 	if (sdmac->peripheral_type != IMX_DMATYPE_HDMI)
 		num_periods = buf_len / period_len;
@@ -2108,16 +2127,14 @@ static struct dma_async_tx_descriptor *sdma_prep_dma_cyclic(
 		i++;
 	}
 
-	sdma_pm_clk_enable(sdmac->sdma, false, false);
-
+	sdma_clk_disable(sdma);
 	return vchan_tx_prep(&sdmac->vc, &desc->vd, flags);
 err_bd_out:
 	sdma_free_bd(desc);
 	kfree(desc);
 err_out:
 	sdmac->status = DMA_ERROR;
-	sdma_pm_clk_enable(sdmac->sdma, true, false);
-
+	sdma_clk_disable(sdma);
 	return NULL;
 }
 
@@ -2204,6 +2221,9 @@ static int sdma_config(struct dma_chan *chan,
 	    sdmac->event_id1 >= sdmac->sdma->drvdata->num_events)
 		return -EINVAL;
 
+	if (sdma->drvdata->pm_runtime)
+		pm_runtime_forbid(sdmac->sdma->dev);
+
 	return 0;
 }
 
@@ -2253,14 +2273,16 @@ static void sdma_issue_pending(struct dma_chan *chan)
 	struct sdma_channel *sdmac = to_sdma_chan(chan);
 	unsigned long flags;
 
-	sdma_pm_clk_enable(sdmac->sdma, false, true);
+	if (sdma_clk_enable(sdmac->sdma))
+		return;
+
 	spin_lock_irqsave(&sdmac->vc.lock, flags);
 	if (vchan_issue_pending(&sdmac->vc) && !sdmac->desc)
 		sdma_start_desc(sdmac);
 	spin_unlock_irqrestore(&sdmac->vc.lock, flags);
-
-	sdma_pm_clk_enable(sdmac->sdma, false, false);
+	sdma_clk_disable(sdmac->sdma);
 }
+
 static void sdma_load_firmware(const struct firmware *fw, void *context)
 {
 	struct sdma_engine *sdma = context;
@@ -2647,17 +2669,8 @@ static int sdma_probe(struct platform_device *pdev)
 	if (ret)
 		dev_warn(sdma->dev, "failed to get firmware.\n");
 
-	/* enable autosuspend for pm_runtime */
-	if (sdma->drvdata->pm_runtime) {
-		/* For the largest period size 64KB, the dma transfer time
-		 * is about 8 sec.
-		 */
-		pm_runtime_set_autosuspend_delay(&pdev->dev, 8000);
-		pm_runtime_use_autosuspend(&pdev->dev);
-		pm_runtime_mark_last_busy(&pdev->dev);
-		pm_runtime_set_suspended(&pdev->dev);
+	if (sdma->drvdata->pm_runtime)
 		pm_runtime_enable(&pdev->dev);
-	}
 
 	return 0;
 
@@ -2693,7 +2706,6 @@ static void sdma_remove(struct platform_device *pdev)
 
 	if (sdma->drvdata->pm_runtime) {
 		pm_runtime_disable(&pdev->dev);
-		pm_runtime_dont_use_autosuspend(&pdev->dev);
 	} else {
 		sdma_runtime_suspend(&pdev->dev);
 	}
