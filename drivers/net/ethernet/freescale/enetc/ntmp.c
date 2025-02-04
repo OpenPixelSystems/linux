@@ -24,6 +24,7 @@
 #define NTMP_TGST_ID			5
 #define NTMP_RPT_ID			10
 #define NTMP_ISIT_ID			30
+#define NTMP_IST_ID			31
 
 /* Generic Update Actions for most tables */
 #define NTMP_GEN_UA_CFGEU		BIT(0)
@@ -275,6 +276,8 @@ static const char *ntmp_table_name(int tbl_id)
 		return "Rate Policer Table";
 	case NTMP_ISIT_ID:
 		return "Ingress Stream Identification Table";
+	case NTMP_IST_ID:
+		return "Ingress Stream Table";
 	default:
 		return "Unknown Table";
 	};
@@ -818,6 +821,80 @@ int ntmp_isit_delete_entry(struct ntmp_user *user, u32 entry_id)
 	return ntmp_delete_entry_by_id(user, NTMP_ISIT_ID, user->tbl.isit_ver,
 				       entry_id, req_len, NTMP_STATUS_RESP_LEN);
 }
+
+int ntmp_ist_add_entry(struct ntmp_user *user, struct ntmp_ist_entry *entry)
+{
+	struct netc_swcbd swcbd = {
+		.size = sizeof(struct ist_req_ua),
+	};
+	struct netc_cbdr *cbdr;
+	struct ist_req_ua *req;
+	union netc_cbd cbd;
+	int err;
+
+	err = ntmp_alloc_data_mem(user->dev, &swcbd, (void **)&req);
+	if (err)
+		return err;
+
+	/* Fill up NTMP request data buffer */
+	ntmp_fill_crd_eid(&req->rbe, user->tbl.ist_ver, 0,
+			  NTMP_GEN_UA_CFGEU, entry->entry_id);
+	req->cfge = entry->cfge;
+
+	/* Request header */
+	ntmp_fill_request_hdr(&cbd, swcbd.dma, NTMP_LEN(swcbd.size, 0),
+			      NTMP_IST_ID, NTMP_CMD_ADD, NTMP_AM_ENTRY_ID);
+
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = netc_xmit_ntmp_cmd(cbdr, &cbd, &swcbd);
+	if (err)
+		dev_err(user->dev, "Failed to add IST entry 0x%x, err: %pe\n",
+			entry->entry_id, ERR_PTR(err));
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+EXPORT_SYMBOL_GPL(ntmp_ist_add_entry);
+
+int ntmp_ist_query_entry(struct ntmp_user *user, u32 entry_id,
+			 struct ist_cfge_data *cfge)
+{
+	struct netc_swcbd swcbd = {
+		.size = sizeof(struct ist_resp_query),
+	};
+	struct netc_cbdr *cbdr;
+	struct ist_resp_query *resp;
+	struct ntmp_req_by_eid *req;
+	u32 len;
+	int err;
+
+	err = ntmp_alloc_data_mem(user->dev, &swcbd, (void **)&req);
+	if (err)
+		return err;
+
+	ntmp_fill_crd_eid(req, user->tbl.ist_ver, 0, 0, entry_id);
+	len = NTMP_LEN(sizeof(*req), swcbd.size);
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = ntmp_query_entry_by_id(cbdr, NTMP_IST_ID, len,
+				     req, &swcbd, true);
+	if (err)
+		goto unlock_cbdr;
+
+	resp = (struct ist_resp_query *)req;
+	*cfge = resp->cfge;
+
+unlock_cbdr:
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+
+int ntmp_ist_delete_entry(struct ntmp_user *user, u32 entry_id)
+{
+	return ntmp_delete_entry_by_id(user, NTMP_IST_ID, user->tbl.ist_ver,
+				       entry_id, NTMP_EID_REQ_LEN, 0);
+}
+EXPORT_SYMBOL_GPL(ntmp_ist_delete_entry);
 
 MODULE_DESCRIPTION("NXP NETC Library");
 MODULE_LICENSE("Dual BSD/GPL");
