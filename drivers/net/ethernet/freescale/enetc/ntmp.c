@@ -28,6 +28,7 @@
 #define NTMP_ISFT_ID			32
 #define NTMP_SGIT_ID			36
 #define NTMP_SGCLT_ID			37
+#define NTMP_ISCT_ID			38
 
 /* Generic Update Actions for most tables */
 #define NTMP_GEN_UA_CFGEU		BIT(0)
@@ -1171,6 +1172,79 @@ int ntmp_sgclt_delete_entry(struct ntmp_user *user, u32 entry_id)
 	return ntmp_delete_entry_by_id(user, NTMP_SGCLT_ID, user->tbl.sgclt_ver,
 				       entry_id, NTMP_EID_REQ_LEN, 0);
 }
+
+int ntmp_isct_set_entry(struct ntmp_user *user, u32 entry_id, int cmd,
+			struct isct_stse_data *stse)
+{
+	struct netc_swcbd swcbd = { };
+	struct netc_cbdr *cbdr;
+	bool query = !!(cmd & NTMP_CMD_QUERY);
+	struct isct_resp_query *resp;
+	struct ntmp_req_by_eid *req;
+	union netc_cbd cbd;
+	u16 ua = 0;
+	u32 len;
+	int err;
+
+	/* Check the command. */
+	switch (cmd) {
+	case NTMP_CMD_QUERY:
+	case NTMP_CMD_QU:
+		if (!stse)
+			return -EINVAL;
+		fallthrough;
+	case NTMP_CMD_DELETE:
+	case NTMP_CMD_UPDATE:
+	case NTMP_CMD_ADD:
+	break;
+	default:
+		return -EINVAL;
+	}
+
+	swcbd.size = query ? sizeof(*resp) : sizeof(*req);
+	err = ntmp_alloc_data_mem(user->dev, &swcbd, (void **)&req);
+	if (err)
+		return err;
+
+	if (cmd & NTMP_CMD_UPDATE)
+		ua = NTMP_GEN_UA_CFGEU;
+
+	ntmp_fill_crd_eid(req, user->tbl.isct_ver, 0, ua, entry_id);
+	len = NTMP_LEN(sizeof(*req), query ? sizeof(*resp) : 0);
+	ntmp_fill_request_hdr(&cbd, swcbd.dma, len, NTMP_ISCT_ID,
+			      cmd, NTMP_AM_ENTRY_ID);
+
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = netc_xmit_ntmp_cmd(cbdr, &cbd, &swcbd);
+	if (err) {
+		dev_err(user->dev,
+			"Failed to set ISCT entry 0x%x, cmd:%d err: %pe\n",
+			entry_id, cmd, ERR_PTR(err));
+
+		goto unlock_cbdr;
+	}
+
+	if (!query)
+		goto unlock_cbdr;
+
+	resp = (struct isct_resp_query *)req;
+	if (unlikely(le32_to_cpu(resp->entry_id) != entry_id)) {
+		dev_err(user->dev,
+			"ISCT: query EID (0x%0x) doesn't match response EID (0x%x)\n",
+			entry_id, le32_to_cpu(resp->entry_id));
+		err = -EIO;
+
+		goto unlock_cbdr;
+	}
+
+	*stse = resp->stse;
+
+unlock_cbdr:
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+EXPORT_SYMBOL_GPL(ntmp_isct_set_entry);
 
 MODULE_DESCRIPTION("NXP NETC Library");
 MODULE_LICENSE("Dual BSD/GPL");
