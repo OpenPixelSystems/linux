@@ -22,10 +22,16 @@
 #define NTMP_MAFT_ID			1
 #define NTMP_RSST_ID			3
 #define NTMP_TGST_ID			5
+#define NTMP_RPT_ID			10
 
 /* Generic Update Actions for most tables */
 #define NTMP_GEN_UA_CFGEU		BIT(0)
 #define NTMP_GEN_UA_STSEU		BIT(1)
+
+/* Update Actions for specific tables */
+#define RPT_UA_FEEU			BIT(1)
+#define RPT_UA_PSEU			BIT(2)
+#define RPT_UA_STSEU			BIT(3)
 
 #define NTMP_ENTRY_ID_SIZE		4
 #define RSST_ENTRY_NUM			64
@@ -261,6 +267,8 @@ static const char *ntmp_table_name(int tbl_id)
 		return "MAC Address Filter Table";
 	case NTMP_RSST_ID:
 		return "RSS Table";
+	case NTMP_RPT_ID:
+		return "Rate Policer Table";
 	default:
 		return "Unknown Table";
 	};
@@ -298,11 +306,10 @@ static int ntmp_delete_entry_by_id(struct ntmp_user *user, int tbl_id,
 }
 
 static int ntmp_query_entry_by_id(struct netc_cbdr *cbdr, int tbl_id,
-				  struct ntmp_req_by_eid *req,
+				  u32 len, struct ntmp_req_by_eid *req,
 				  struct netc_swcbd *swcbd,
 				  bool compare_eid)
 {
-	u32 len = NTMP_LEN(sizeof(*req), swcbd->size);
 	struct ntmp_cmn_resp_query *resp;
 	int cmd = NTMP_CMD_QUERY;
 	union netc_cbd cbd;
@@ -393,7 +400,9 @@ int ntmp_maft_query_entry(struct ntmp_user *user, u32 entry_id,
 	ntmp_fill_crd_eid(req, user->tbl.maft_ver, 0, 0, entry_id);
 
 	ntmp_select_and_lock_cbdr(user, &cbdr);
-	err = ntmp_query_entry_by_id(cbdr, NTMP_MAFT_ID, req, &swcbd, true);
+	err = ntmp_query_entry_by_id(cbdr, NTMP_MAFT_ID,
+				     NTMP_LEN(sizeof(*req), swcbd.size),
+				     req, &swcbd, true);
 	if (err)
 		goto unlock_cbdr;
 
@@ -517,7 +526,9 @@ int ntmp_tgst_query_entry(struct ntmp_user *user, u32 entry_id,
 	ntmp_fill_crd_eid(req, user->tbl.tgst_ver, 0, 0, entry_id);
 
 	ntmp_select_and_lock_cbdr(user, &cbdr);
-	err = ntmp_query_entry_by_id(cbdr, NTMP_TGST_ID, req, &swcbd, false);
+	err = ntmp_query_entry_by_id(cbdr, NTMP_TGST_ID,
+				     NTMP_LEN(sizeof(*req), swcbd.size),
+				     req, &swcbd, false);
 	if (err)
 		goto unlock_cbdr;
 
@@ -624,6 +635,84 @@ int ntmp_tgst_update_admin_gate_list(struct ntmp_user *user, u32 entry_id,
 
 	return err;
 }
+
+int ntmp_rpt_add_entry(struct ntmp_user *user, struct ntmp_rpt_entry *entry)
+{
+	struct netc_swcbd swcbd = {
+		.size = sizeof(struct rpt_req_ua),
+	};
+	struct netc_cbdr *cbdr;
+	struct rpt_req_ua *req;
+	union netc_cbd cbd;
+	int err;
+
+	err = ntmp_alloc_data_mem(user->dev, &swcbd, (void **)&req);
+	if (err)
+		return err;
+
+	ntmp_fill_crd_eid(&req->rbe, user->tbl.rpt_ver, 0, NTMP_GEN_UA_CFGEU |
+			  RPT_UA_FEEU | RPT_UA_PSEU | RPT_UA_STSEU,
+			  entry->entry_id);
+	req->cfge = entry->cfge;
+	req->fee = entry->fee;
+
+	/* Request header */
+	ntmp_fill_request_hdr(&cbd, swcbd.dma, NTMP_LEN(swcbd.size, 0),
+			      NTMP_RPT_ID, NTMP_CMD_ADD, NTMP_AM_ENTRY_ID);
+
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = netc_xmit_ntmp_cmd(cbdr, &cbd, &swcbd);
+	if (err)
+		dev_err(user->dev, "Failed to add RPT entry 0x%x, err: %pe\n",
+			entry->entry_id, ERR_PTR(err));
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+EXPORT_SYMBOL_GPL(ntmp_rpt_add_entry);
+
+int ntmp_rpt_query_entry(struct ntmp_user *user, u32 entry_id,
+			 struct ntmp_rpt_entry *entry)
+{
+	struct netc_swcbd swcbd = {
+		.size = sizeof(struct rpt_resp_query),
+	};
+	struct netc_cbdr *cbdr;
+	struct ntmp_req_by_eid *req;
+	struct rpt_resp_query *resp;
+	u32 len;
+	int err;
+
+	err = ntmp_alloc_data_mem(user->dev, &swcbd, (void **)&req);
+	if (err)
+		return err;
+
+	ntmp_fill_crd_eid(req, user->tbl.rpt_ver, 0, 0, entry_id);
+	len = NTMP_LEN(sizeof(*req), swcbd.size);
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = ntmp_query_entry_by_id(cbdr, NTMP_RPT_ID, len,
+				     req, &swcbd, true);
+	if (err)
+		goto unlock_cbdr;
+
+	resp = (struct rpt_resp_query *)req;
+	entry->stse = resp->stse;
+	entry->cfge = resp->cfge;
+	entry->fee = resp->fee;
+	entry->pse = resp->pse;
+
+unlock_cbdr:
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+
+int ntmp_rpt_delete_entry(struct ntmp_user *user, u32 entry_id)
+{
+	return ntmp_delete_entry_by_id(user, NTMP_RPT_ID, user->tbl.rpt_ver,
+				       entry_id, NTMP_EID_REQ_LEN, 0);
+}
+EXPORT_SYMBOL_GPL(ntmp_rpt_delete_entry);
 
 MODULE_DESCRIPTION("NXP NETC Library");
 MODULE_LICENSE("Dual BSD/GPL");
