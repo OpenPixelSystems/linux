@@ -191,8 +191,8 @@ static void ntmp_unlock_cbdr(struct netc_cbdr *cbdr)
 	mutex_unlock(&cbdr->ring_lock);
 }
 
-static int netc_xmit_ntmp_cmd(struct netc_cbdr *cbdr, union netc_cbd *cbd,
-			      struct netc_swcbd *swcbd)
+static int netc_xmit_ntmp_cmd_common(struct netc_cbdr *cbdr, union netc_cbd *cbd,
+				     struct netc_swcbd *swcbd, bool is_v1)
 {
 	union netc_cbd *cur_cbd;
 	int i, err, used_bds;
@@ -238,13 +238,22 @@ static int netc_xmit_ntmp_cmd(struct netc_cbdr *cbdr, union netc_cbd *cbd,
 	*cbd = *cur_cbd;
 
 	/* Check the writeback error status */
-	status = le16_to_cpu(cbd->resp_hdr.error_rr) & NTMP_RESP_ERROR;
+	if (is_v1)
+		status = cbd->req_v1.status_flags & NTMP_V1_RESP_STATUS;
+	else
+		status = le16_to_cpu(cbd->resp_hdr.error_rr) & NTMP_RESP_ERROR;
 	if (unlikely(status)) {
 		dev_err(cbdr->dev, "Command BD error: 0x%04x\n", status);
 		return -EIO;
 	}
 
 	return 0;
+}
+
+static int netc_xmit_ntmp_cmd(struct netc_cbdr *cbdr, union netc_cbd *cbd,
+			      struct netc_swcbd *swcbd)
+{
+	return netc_xmit_ntmp_cmd_common(cbdr, cbd, swcbd, false);
 }
 
 u32 ntmp_lookup_free_eid(unsigned long *bitmap, u32 size)
@@ -315,6 +324,77 @@ static int ntmp_alloc_data_mem(struct device *dev, struct netc_swcbd *swcbd,
 
 	return 0;
 }
+
+/* NTMP V1.0 functions */
+static int netc_xmit_ntmp_v1_cmd(struct netc_cbdr *cbdr, union netc_cbd *cbdv1,
+				 struct netc_swcbd *swcbd)
+{
+	return netc_xmit_ntmp_cmd_common(cbdr, cbdv1, swcbd, true);
+}
+
+static inline int ntmp_v1_cbd_alloc_data_mem(struct device *dev,
+					     struct netc_swcbd *swcbd,
+					     union netc_cbd *cbd,
+					     void **data_align)
+{
+	dma_addr_t dma_align;
+	int err;
+
+	err = ntmp_alloc_data_mem(dev, swcbd, data_align);
+	if (err)
+		return err;
+
+	dma_align = ALIGN(swcbd->dma, NTMP_DATA_ADDR_ALIGN);
+
+	cbd->req_v1.addr = cpu_to_le64(dma_align);
+	cbd->req_v1.length = cpu_to_le16(swcbd->size);
+
+	return 0;
+}
+
+int ntmp_v1_rfst_set_entry(struct ntmp_user *user, u32 entry_id,
+			   struct rfse_set_buff *rfse)
+{
+	struct netc_swcbd swcbd = {
+		.size = sizeof(*rfse),
+	};
+	union netc_cbd cbd = { .req_v1.cmd = 0 };
+	struct device *dev = user->dev;
+	struct netc_cbdr *cbdr;
+	void *tmp_align;
+	int err;
+
+	/* fill up the "set" descriptor */
+	cbd.req_v1.cmd = 0;
+	cbd.req_v1.cls = 4;
+	cbd.req_v1.index = cpu_to_le16(entry_id);
+	cbd.req_v1.opt[3] = cpu_to_le32(0); /* SI */
+
+	err = ntmp_v1_cbd_alloc_data_mem(dev, &swcbd, &cbd, &tmp_align);
+	if (err)
+		return err;
+
+	memcpy(tmp_align, rfse, sizeof(*rfse));
+
+	ntmp_select_and_lock_cbdr(user, &cbdr);
+	err = netc_xmit_ntmp_v1_cmd(cbdr, &cbd, &swcbd);
+	if (err)
+		dev_err(dev, "Set table (id: %d) entry failed: %d!",
+			NTMP_RFST_ID, err);
+	ntmp_unlock_cbdr(cbdr);
+
+	return err;
+}
+EXPORT_SYMBOL_GPL(ntmp_v1_rfst_set_entry);
+
+int ntmp_v1_rfst_delete_entry(struct ntmp_user *user, u32 entry_id)
+{
+	struct rfse_set_buff rfse = { };
+
+	return ntmp_v1_rfst_set_entry(user, entry_id, &rfse);
+}
+EXPORT_SYMBOL_GPL(ntmp_v1_rfst_delete_entry);
+/* NTMP V1.0 functions end */
 
 static void ntmp_fill_request_hdr(union netc_cbd *cbd, dma_addr_t dma,
 				  int len, int table_id, int cmd,
