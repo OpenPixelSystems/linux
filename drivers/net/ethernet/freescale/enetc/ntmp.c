@@ -178,11 +178,26 @@ static void ntmp_clean_cbdr(struct netc_cbdr *cbdr)
 static void ntmp_select_and_lock_cbdr(struct ntmp_user *user,
 				      struct netc_cbdr **cbdr)
 {
-	/* Currently only ENETC is supported, and it has only one command
-	 * BD ring.
-	 */
-	*cbdr = &user->ring[0];
+	int cpu, i;
 
+	if (user->cbdr_num == 1) {
+		*cbdr = &user->ring[0];
+		mutex_lock(&(*cbdr)->ring_lock);
+		return;
+	}
+
+	for (i = 0; i < user->cbdr_num; i++) {
+		if (mutex_trylock(&user->ring[i].ring_lock)) {
+			*cbdr = &user->ring[i];
+			return;
+		}
+	}
+
+	/* If all the command BDRs are busy now, we select
+	 * one of them, but need to wait for a while to use.
+	 */
+	cpu = raw_smp_processor_id();
+	*cbdr = &user->ring[cpu % user->cbdr_num];
 	mutex_lock(&(*cbdr)->ring_lock);
 }
 
