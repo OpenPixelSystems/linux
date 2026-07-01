@@ -1150,7 +1150,7 @@ int ntmp_isft_query_entry(struct ntmp_user *user, u32 entry_id,
 			  struct ntmp_isft_entry *entry)
 {
 	struct netc_swcbd swcbd = {
-		.size = sizeof(struct maft_req_add),
+		.size = sizeof(struct isft_resp_query),
 	};
 	struct netc_cbdr *cbdr;
 	struct isft_resp_query *resp;
